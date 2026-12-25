@@ -1,0 +1,21 @@
+# Expected serial console output for a successful riscv32-sarvanetra-virt
+# boot smoke test, loaded via SarvaNetra's sim_runner against
+# boards/timer_mmio.ini (minus the PLIC-dependent devices -- see
+# dts/riscv/rv32-sarvanetra.dts for why).
+#
+# TODO: this is a placeholder. Fill in with the actual console transcript
+# once the first real boot is captured, and wire a test (e.g.
+# tests/integration/test_board_runner.py in the SarvaNetra repo, or a new
+# one here) that runs sim_runner against the released fw_payload.bin and
+# greps for these lines.
+#
+# Expected to see, in order:
+#   OpenSBI banner (confirms M-mode firmware started and reached its own
+#   console init -- note: OpenSBI's own console currently assumes an IRQ-
+#   capable UART path in some configurations; if OpenSBI itself can't print
+#   without a working UART IRQ, that's a separate thing to check before
+#   relying on polling mode end-to-end)
+#   "Linux version 6.6.63 ..."
+#   "Run /init as init process"
+#   a BusyBox / shell prompt, or a defined pass/shutdown marker from the
+#   init script the rootfs ships (not yet defined in this scaffold)

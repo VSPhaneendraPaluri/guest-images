@@ -1,0 +1,65 @@
+name: Release guest images
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.list.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PyYAML
+        run: pip install --break-system-packages pyyaml
+      - id: list
+        run: |
+          echo "platforms=$(python3 scripts/list_platforms.py)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJson(needs.discover.outputs.platforms) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            cpio unzip rsync wget python3 python3-yaml device-tree-compiler \
+            binutils
+      - name: Build selected platform
+        run: bash scripts/build_platform.sh "${{ matrix.platform }}"
+      - name: Verify artifacts
+        run: python3 tests/check_platform.py "${{ matrix.platform }}"
+      - name: Archive platform output
+        run: |
+          mkdir -p dist
+          tar -C out -czf "dist/${{ github.ref_name }}-${{ matrix.platform }}.tar.gz" "${{ matrix.platform }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.tar.gz
+          generate_release_notes: true

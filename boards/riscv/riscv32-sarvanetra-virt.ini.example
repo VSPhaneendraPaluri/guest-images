@@ -1,0 +1,17 @@
+# Template [boot] section for consuming a riscv32-sarvanetra-virt release
+# in SarvaNetra's own boards/*.ini files. This file is NOT read by anything
+# in this repo or by SarvaNetra automatically -- copy its [boot] section
+# into a real board INI in the SarvaNetra repo (alongside the [cpu] /
+# [device.*] / [connect.*] sections from boards/timer_mmio.ini) once you've
+# downloaded a release and adjusted the paths below to wherever you put it.
+#
+# Run with: sim_runner --board boards/riscv32-sarvanetra-virt.ini
+# (no positional program argument -- sim_runner rejects one when [boot] is present)
+
+[boot]
+firmware = fw_jump.elf
+kernel = vmlinux
+dtb = rv32-sarvanetra.dtb
+dtb_addr = 0x80800000
+initrd = rootfs.cpio
+initrd_addr = 0x80900000

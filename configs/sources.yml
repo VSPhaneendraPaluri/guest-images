@@ -1,0 +1,21 @@
+# Pinned upstream source revisions.
+# GitHub Actions builds must use these exact revisions -- never a floating
+# branch such as "main" -- so that a build is reproducible and release
+# artifacts can be regenerated later byte-for-byte (module compiler/toolchain
+# drift aside).
+#
+# Bump a version here deliberately, in its own commit, so CI cache keys and
+# the generated manifest.json correctly reflect the change.
+
+buildroot: "2024.08.2"
+linux: "6.6.63"
+busybox: "1.36.1"
+opensbi: "v1.5.1"
+
+# Not yet used (no ARM platform is wired up in this scaffold) -- kept here
+# so configs/platforms/*.yml for ARM can reference them once added.
+u-boot: "v2024.10"
+trusted-firmware-a: "v2.11"
+
+dtc:
+  package: distro-managed

@@ -1,0 +1,36 @@
+# Linux kernel config fragment for riscv32-sarvanetra-virt.
+#
+# No PLIC exists in this board (boards/timer_mmio.ini wires UART and timer0
+# straight to the CPU's external line with no arbitration), so every
+# PLIC/APLIC/IMSIC option is explicitly OFF -- not just left at a default --
+# and the UART node in the DTS carries no `interrupts` property, so the 8250
+# driver falls back to timer-based polling. CLINT alone drives the
+# timer/IPI path straight into the CPU-local interrupt lines, no PLIC
+# needed for that.
+
+# Strip down bloated default features for a small, fast kernel
+# CONFIG_MODULES is not set
+# CONFIG_NET is not set
+# CONFIG_SOUND is not set
+# CONFIG_USB_SUPPORT is not set
+# CONFIG_DRM is not set
+# CONFIG_WIRELESS is not set
+# CONFIG_BT is not set
+# CONFIG_EFI is not set
+# CONFIG_VIRTUALIZATION is not set
+
+# Serial console: no IRQ wired up on this board -> polled mode. Still need
+# the driver; it detects port.irq == 0 and falls back automatically.
+CONFIG_SERIAL_8250=y
+CONFIG_SERIAL_8250_CONSOLE=y
+CONFIG_SERIAL_OF_PLATFORM=y
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_PRINTK_TIME=y
+
+# Timer/IPI: CLINT only, no PLIC or any other external-interrupt controller.
+CONFIG_CLINT_TIMER=y
+# CONFIG_SIFIVE_PLIC is not set
+# CONFIG_RISCV_ACLINT is not set
+# CONFIG_RISCV_APLIC is not set
+# CONFIG_RISCV_APLIC_MSI is not set
+# CONFIG_RISCV_IMSIC is not set

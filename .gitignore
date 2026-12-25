@@ -1,0 +1,24 @@
+# Design notes / scratch material -- not part of the published repo.
+expectations/
+
+# Everything the build pipeline downloads or produces on the runner.
+# Per the repo rules in expectations/images.txt: never commit generated
+# images, Buildroot build trees, downloaded source trees, or compiler
+# output.
+buildroot-*.tar.xz
+/buildroot/output/
+/buildroot/dl/
+/buildroot/*.config
+!/buildroot/external.desc
+!/buildroot/external.mk
+!/buildroot/Config.in
+/opensbi/
+/out/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS cruft
+.DS_Store
+Thumbs.db

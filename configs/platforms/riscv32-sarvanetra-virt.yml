@@ -1,0 +1,60 @@
+# Platform configuration for SarvaNetra's RV32IMA + Sv32 board, matching
+# boards/timer_mmio.ini in the SarvaNetra simulator repo (CLINT at
+# 0x02000000, UART at 0x10000000, 16 MB RAM at 0x80000000, no PLIC).
+#
+# Boot model: confirmed from tools/sim_runner/sim_runner.cpp's
+# load_linux_boot(). sim_runner's [boot] board-INI section loads `firmware`
+# and `kernel` as independent ELF files (sarvanetra_engine_load_elf_file --
+# each placed per its own program headers), and `dtb` / `initrd` as raw
+# bytes at fixed addresses (load_raw_image). So every artifact here stays a
+# separate file -- no fw_payload-style concatenation:
+#   firmware -> OpenSBI fw_jump.elf (ELF; FW_JUMP_ADDR = vmlinux's real
+#               entry address, read back after the kernel build, not
+#               guessed; FW_JUMP_FDT_ADDR = dtb_addr below)
+#   kernel   -> vmlinux (ELF; sim_runner requires ELF, a raw flat Image
+#               binary would not parse)
+#   dtb      -> rv32-sarvanetra.dtb (raw bytes, loaded at dtb_addr; a0=hart
+#               id, a1=dtb_addr are set on the CPU before firmware's entry
+#               runs -- standard RISC-V SBI boot convention)
+#   initrd   -> rootfs.cpio (raw bytes, loaded at initrd_addr; its DTB
+#               /chosen linux,initrd-start/-end properties are patched in
+#               post-compile by scripts/compile_dts.sh once the real
+#               rootfs.cpio size is known -- see that script)
+#
+# Address budget within the 16 MB RAM window (0x80000000-0x80FFFFFF):
+# kernel loads wherever its own ELF program headers place it (~0x80200000
+# for a typical riscv defconfig), dtb_addr and initrd_addr below leave it
+# 6 MB and 7 MB of headroom respectively -- untested assumption, revisit if
+# a real build's vmlinux or rootfs.cpio turns out larger than that.
+
+name: riscv32-sarvanetra-virt
+architecture: riscv32
+endian: little
+
+buildroot:
+  defconfig: sarvanetra_riscv32_virt
+  external: buildroot
+  busybox_profile: minimal
+
+linux:
+  version: "6.6.63"
+
+dts: dts/riscv/rv32-sarvanetra.dts
+
+firmware:
+  kind: opensbi-jump
+  version: "1.5.1"
+  platform: generic
+  image: fw_jump.elf
+  dtb_addr: 0x80800000
+  initrd_addr: 0x80900000
+
+memory:
+  ram_base: 0x80000000
+  ram_size: 0x01000000
+
+artifacts:
+  - fw_jump.elf
+  - vmlinux
+  - rv32-sarvanetra.dtb
+  - rootfs.cpio

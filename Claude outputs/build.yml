@@ -1,0 +1,57 @@
+name: Build guest images
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.list.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PyYAML
+        run: pip install --break-system-packages pyyaml
+      - id: list
+        run: |
+          echo "platforms=$(python3 scripts/list_platforms.py)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJson(needs.discover.outputs.platforms) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            cpio unzip rsync wget python3 python3-yaml device-tree-compiler \
+            binutils
+
+      - name: Restore build caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            buildroot-download
+            buildroot/dl
+          key: guest-${{ matrix.platform }}-${{ hashFiles('configs/**', 'buildroot/**', 'dts/**') }}
+
+      - name: Build selected platform
+        run: bash scripts/build_platform.sh "${{ matrix.platform }}"
+
+      - name: Verify artifacts
+        run: python3 tests/check_platform.py "${{ matrix.platform }}"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-${{ matrix.platform }}
+          path: out/${{ matrix.platform }}/

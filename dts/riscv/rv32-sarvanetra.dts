@@ -1,0 +1,107 @@
+/dts-v1/;
+
+/*
+ * Device tree for SarvaNetra's RV32IMA + Sv32 board, matching
+ * boards/timer_mmio.ini in the SarvaNetra simulator repo.
+ *
+ * Deliberately has NO PLIC node and NO interrupts property on uart0: this
+ * board wires devices straight to the CPU's external interrupt line with
+ * no arbitration, which mainline Linux's irqchip drivers don't model, so
+ * instead the UART runs in 8250 polled mode (driver falls back to a timer
+ * automatically when no IRQ resource is present) and only CLINT (timer +
+ * software interrupts, wired directly to the per-hart local interrupt
+ * controller) is used.
+ *
+ * Also deliberately has NO /chosen linux,initrd-start / linux,initrd-end
+ * here: those depend on the actual built rootfs.cpio size, which isn't
+ * known until after this .dts is compiled. scripts/compile_dts.sh patches
+ * them into the compiled .dtb afterwards with `fdtput`, using
+ * configs/platforms/riscv32-sarvanetra-virt.yml's firmware.initrd_addr as
+ * the start and (start + actual file size) as the end. Don't add them
+ * here; they'd be stale the moment the rootfs changes size.
+ *
+ * Still placeholder / to confirm against the simulator before trusting:
+ *   [ ] timebase-frequency: Clint::mtime() increments 1:1 with the
+ *       simulator's engine_cycle counter with no divisor applied, so this
+ *       value depends on what one "engine cycle" is defined to represent.
+ *       10000000 below is a guess, not read from the simulator. Getting
+ *       this wrong doesn't block boot, it just makes the guest's sense of
+ *       elapsed time wrong.
+ *
+ * Resolved, not guesses:
+ *   - riscv,isa = "rv32ima" (no "c"): models/riscv/cpu/rv32i/rv32i_decode.cpp
+ *     only decodes full 32-bit instruction words, no compressed-instruction
+ *     path. BR2_RISCV_ISA_RVC is explicitly disabled in buildroot/board/
+ *     riscv/rv32/qemu/defconfig to match.
+ *   - uart0 clock-frequency: models/common/uart/uart.{h,cpp} confirm this is
+ *     inert. The model stores the divisor-latch bytes (dll_/dlh_) verbatim
+ *     but nothing in transmit()/receive()/push_received() is gated on a
+ *     computed baud rate -- 3686400 satisfies the 8250 driver's parsing
+ *     requirement without affecting behavior. reg-shift=0/reg-io-width=1
+ *     below also match uart.cpp's byte-addressed 8-register layout
+ *     (offsets 0-7: RBR/THR/DLL, IER/DLH, IIR/FCR, LCR, MCR, LSR, MSR, SCR)
+ *     exactly.
+ */
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	compatible = "sarvanetra,rv32-virt";
+	model = "SarvaNetra RV32 Virt";
+
+	chosen {
+		bootargs = "console=ttyS0 earlycon=uart8250,mmio,0x10000000";
+		/* linux,initrd-start / linux,initrd-end patched in post-compile */
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		timebase-frequency = <10000000>; /* TODO: confirm against CLINT's actual tick rate */
+
+		cpu@0 {
+			device_type = "cpu";
+			reg = <0>;
+			compatible = "riscv";
+			riscv,isa = "rv32ima"; /* TODO: add "c" if the simulator implements it */
+			mmu-type = "riscv,sv32";
+			status = "okay";
+
+			cpu0_intc: interrupt-controller {
+				#interrupt-cells = <1>;
+				interrupt-controller;
+				compatible = "riscv,cpu-intc";
+			};
+		};
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x01000000>; /* 16 MB, matches boards/timer_mmio.ini */
+	};
+
+	soc {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		compatible = "simple-bus";
+		ranges;
+
+		/*
+		 * No `interrupts` / `interrupt-parent` here on purpose: there is no
+		 * PLIC to attach to. The 8250 driver runs in polled mode.
+		 */
+		uart0: uart@10000000 {
+			compatible = "ns16550a";
+			reg = <0x0 0x10000000 0x0 0x8>;
+			clock-frequency = <3686400>; /* TODO: confirm the model honours this */
+			reg-shift = <0>;
+			reg-io-width = <1>;
+		};
+
+		clint0: clint@2000000 {
+			compatible = "riscv,clint0";
+			reg = <0x0 0x02000000 0x0 0x10000>;
+			interrupts-extended = <&cpu0_intc 3 &cpu0_intc 7>;
+		};
+	};
+};

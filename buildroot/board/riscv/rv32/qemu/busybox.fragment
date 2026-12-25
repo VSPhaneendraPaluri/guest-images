@@ -1,0 +1,5 @@
+# BusyBox config fragment for riscv32-sarvanetra-virt.
+#
+# Intentionally empty -- Buildroot falls back to its default minimal
+# BusyBox config. Add explicit CONFIG_* overrides here once the smoke-test
+# init script's actual applet needs are known (see tests/expected-boot.txt).

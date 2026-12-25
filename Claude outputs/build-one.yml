@@ -1,0 +1,35 @@
+name: Build one platform (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform name (configs/platforms/<name>.yml)
+        required: true
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            cpio unzip rsync wget python3 python3-yaml device-tree-compiler \
+            binutils
+
+      - name: Build selected platform
+        run: bash scripts/build_platform.sh "${{ inputs.platform }}"
+
+      - name: Verify artifacts
+        run: python3 tests/check_platform.py "${{ inputs.platform }}"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: guest-${{ inputs.platform }}
+          path: out/${{ inputs.platform }}/
