@@ -20,7 +20,11 @@ jobs:
 
   build:
     needs: discover
-    runs-on: ubuntu-latest
+    # Buildroot 2024.08.2's host-m4 (gnulib) fails to compile on GCC 13+ /
+    # ubuntu-latest's 24.04 image: gl_oset.h's _GL_ATTRIBUTE_NODISCARD
+    # collides with GCC's own nodiscard handling. Pin to 22.04 (older GCC)
+    # rather than bump Buildroot, since that's a pinned source revision.
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:

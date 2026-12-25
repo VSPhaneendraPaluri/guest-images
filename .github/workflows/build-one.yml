@@ -10,7 +10,9 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # See the comment in build.yml: Buildroot 2024.08.2's host-m4 doesn't
+    # build with the GCC 13+ on ubuntu-latest's 24.04 image.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
