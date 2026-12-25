@@ -4,7 +4,7 @@
 # rootfs.cpio size is known (it can't be baked into the static .dts --
 # see the comment at the top of dts/riscv/rv32-sarvanetra.dts).
 #
-# Must run AFTER build_buildroot.sh (needs buildroot/output/images/rootfs.cpio
+# Must run AFTER build_buildroot.sh (needs br-src/output/images/rootfs.cpio
 # to exist) and BEFORE build_opensbi.sh (OpenSBI's FW_JUMP_FDT_ADDR needs the
 # finished .dtb to exist at the address it'll be loaded at -- though it only
 # needs the address, not the patched content, so order vs. patching is not
@@ -26,7 +26,7 @@ dtc -I dts -O dtb -o "$OUT_DIR/$DTB_NAME" "$DTS_PATH"
 echo "Compiled $OUT_DIR/$DTB_NAME"
 
 INITRD_ADDR="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.initrd_addr 2>/dev/null || true)"
-ROOTFS_CPIO="$WORKSPACE/buildroot/output/images/rootfs.cpio"
+ROOTFS_CPIO="$WORKSPACE/br-src/output/images/rootfs.cpio"
 
 if [ -n "$INITRD_ADDR" ] && [ -f "$ROOTFS_CPIO" ]; then
     SIZE=$(stat -c%s "$ROOTFS_CPIO" 2>/dev/null || stat -f%z "$ROOTFS_CPIO")

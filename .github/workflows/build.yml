@@ -40,8 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            buildroot-download
-            buildroot/dl
+            br-src/dl
           key: guest-${{ matrix.platform }}-${{ hashFiles('configs/**', 'buildroot/**', 'dts/**') }}
 
       - name: Build selected platform

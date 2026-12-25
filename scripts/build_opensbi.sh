@@ -25,7 +25,8 @@ EOF
 
 OSBI_PLATFORM="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.platform)"
 DTB_ADDR="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.dtb_addr)"
-VMLINUX="$WORKSPACE/buildroot/output/images/vmlinux"
+BR_SRC_DIR="$WORKSPACE/br-src"
+VMLINUX="$BR_SRC_DIR/output/images/vmlinux"
 
 if [ ! -f "$VMLINUX" ]; then
     echo "error: $VMLINUX not found -- run build_buildroot.sh first" >&2
@@ -47,8 +48,8 @@ fi
 
 # Buildroot's internal toolchain prefix for this architecture, e.g.
 # riscv32-buildroot-linux-musl-.
-CROSS_COMPILE_PREFIX="$(ls "$WORKSPACE"/buildroot/output/host/bin/ | grep -m1 -- '-linux-musl-gcc$' | sed 's/gcc$//')"
-export CROSS_COMPILE="$WORKSPACE/buildroot/output/host/bin/${CROSS_COMPILE_PREFIX}"
+CROSS_COMPILE_PREFIX="$(ls "$BR_SRC_DIR"/output/host/bin/ | grep -m1 -- '-linux-musl-gcc$' | sed 's/gcc$//')"
+export CROSS_COMPILE="$BR_SRC_DIR/output/host/bin/${CROSS_COMPILE_PREFIX}"
 
 make -C "$WORKSPACE/opensbi" \
     PLATFORM="$OSBI_PLATFORM" \

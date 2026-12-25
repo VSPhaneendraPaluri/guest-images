@@ -5,13 +5,13 @@ expectations/
 # Per the repo rules in expectations/images.txt: never commit generated
 # images, Buildroot build trees, downloaded source trees, or compiler
 # output.
+#
+# Note: downloaded/built Buildroot lives at /br-src/, NOT inside /buildroot/
+# -- that path is this repo's own Buildroot EXTERNAL tree (defconfigs,
+# fragments) and is meant to be committed. See the comment at the top of
+# scripts/build_buildroot.sh for why keeping these separate matters.
 buildroot-*.tar.xz
-/buildroot/output/
-/buildroot/dl/
-/buildroot/*.config
-!/buildroot/external.desc
-!/buildroot/external.mk
-!/buildroot/Config.in
+/br-src/
 /opensbi/
 /out/
 

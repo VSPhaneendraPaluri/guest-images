@@ -35,8 +35,8 @@ case "$FIRMWARE_KIND" in
 esac
 
 echo "--- 4/6: Collect kernel + rootfs ---"
-cp "$WORKSPACE/buildroot/output/images/vmlinux" "$OUT_DIR/"
-cp "$WORKSPACE/buildroot/output/images/rootfs.cpio" "$OUT_DIR/"
+cp "$WORKSPACE/br-src/output/images/vmlinux" "$OUT_DIR/"
+cp "$WORKSPACE/br-src/output/images/rootfs.cpio" "$OUT_DIR/"
 
 echo "--- 5/6: Verify artifacts ---"
 bash "$ROOT_DIR/scripts/verify_artifacts.sh" "$PLATFORM" "$OUT_DIR"
