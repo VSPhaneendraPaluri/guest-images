@@ -27,7 +27,12 @@ BR2_TARGET_GENERIC_GETTY_BAUDRATE_115200=y
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.6.63"
-BR2_LINUX_KERNEL_DEFCONFIG="defconfig"
+# Linux's riscv arch/riscv/configs/ ships a bare "defconfig", with no
+# per-variant prefix to strip -- unlike BR2_LINUX_KERNEL_DEFCONFIG, which
+# always runs `make <name>_defconfig` (so "defconfig" there looked for a
+# nonexistent "defconfig_defconfig"), this runs the arch's own plain
+# `make defconfig` target directly.
+BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=y
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SARVANETRA_PATH)/board/riscv/rv32/qemu/linux.fragment"
 # sim_runner's [boot] loader requires an ELF for `kernel` (it parses one via
 # sarvanetra_engine_load_elf_file), so vmlinux -- not the flat "Image" -- is
