@@ -10,6 +10,7 @@ Requires `dtc` on PATH.
 Usage: check_dtb.py <platform-name>
 """
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -43,12 +44,19 @@ def main():
     decompiled = result.stdout.lower()
     ram_base = platform["memory"]["ram_base"]
     ram_size = platform["memory"]["ram_size"]
-    base_hex = f"{ram_base:08x}"
-    size_hex = f"{ram_size:08x}"
-    if base_hex not in decompiled or size_hex not in decompiled:
+
+    def hex_present(value):
+        # dtc's `-O dts` decompile renders cell values at minimal width (no
+        # leading zeros, e.g. 0x1000000 not 0x01000000), so a zero-padded
+        # substring search can miss a value that's actually there. Match
+        # "0x" + any number of leading zeros + the exact hex digits, at a
+        # word boundary, instead of assuming a fixed width.
+        return re.search(rf"0x0*{value:x}\b", decompiled) is not None
+
+    if not hex_present(ram_base) or not hex_present(ram_size):
         sys.exit(
             f"DTB memory node does not appear to match platform YAML "
-            f"(expected base 0x{base_hex}, size 0x{size_hex} somewhere in reg = <...>)"
+            f"(expected base 0x{ram_base:x}, size 0x{ram_size:x} somewhere in reg = <...>)"
         )
 
     if "initrd_addr" in platform["firmware"]:
