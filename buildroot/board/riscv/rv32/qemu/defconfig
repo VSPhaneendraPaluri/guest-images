@@ -13,6 +13,12 @@ BR2_RISCV_ISA_RVM=y
 BR2_RISCV_ISA_RVA=y
 # BR2_RISCV_ISA_RVC is not set
 BR2_TOOLCHAIN_BUILDROOT_MUSL=y
+# The internal toolchain installs kernel headers as their own package,
+# selected independently of BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE below --
+# left unset, Buildroot 2024.08.2 defaults to a newer series (6.10) than the
+# 6.6.63 kernel we actually build, and check-kernel-headers.sh rejects the
+# mismatch. Pin it to match.
+BR2_KERNEL_HEADERS_6_6=y
 BR2_TARGET_GENERIC_HOSTNAME="sarvanetra-rv32"
 BR2_TARGET_GENERIC_GETTY_PORT="ttyS0"
 BR2_TARGET_GENERIC_GETTY_BAUDRATE_115200=y
