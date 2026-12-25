@@ -1,5 +1,10 @@
 # BusyBox config fragment for riscv32-sarvanetra-virt.
-#
-# Intentionally empty -- Buildroot falls back to its default minimal
-# BusyBox config. Add explicit CONFIG_* overrides here once the smoke-test
-# init script's actual applet needs are known (see tests/expected-boot.txt).
+
+# hwclock is disabled: BusyBox 1.36.1's util-linux/hwclock.c calls the
+# legacy SYS_settimeofday/SYS_gettimeofday syscalls directly, but RV32 (like
+# other architectures added to Linux after the Y2038 time64 rework) only
+# implements the newer 64-bit-time syscall ABI (clock_settime64 and
+# friends) -- those legacy syscall numbers simply don't exist for this
+# architecture, so the applet fails to compile here. There's no RTC on this
+# board for it to drive anyway.
+# CONFIG_HWCLOCK is not set
