@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Internal helper: map a platform name to its buildroot/board/<...> path.
 
-Usage: _board_path.py <platform-name>  -> prints e.g. "riscv/rv32/qemu"
+Usage: _board_path.py <platform-name>  -> prints e.g. "riscv/rv32/sarvanetra-virt"
 """
 import sys
 
@@ -9,7 +9,7 @@ import sys
 # because it should be obvious to someone reading the repo for the first
 # time. Add an entry whenever a new platform is wired up.
 BOARD_PATHS = {
-    "riscv32-sarvanetra-virt": "riscv/rv32/qemu",
+    "riscv32-sarvanetra-virt": "riscv/rv32/sarvanetra-virt",
 }
 
 

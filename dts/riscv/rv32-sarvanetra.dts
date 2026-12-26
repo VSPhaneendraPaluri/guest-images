@@ -32,7 +32,7 @@
  *   - riscv,isa = "rv32ima" (no "c"): models/riscv/cpu/rv32i/rv32i_decode.cpp
  *     only decodes full 32-bit instruction words, no compressed-instruction
  *     path. BR2_RISCV_ISA_RVC is explicitly disabled in buildroot/board/
- *     riscv/rv32/qemu/defconfig to match.
+ *     riscv/rv32/sarvanetra-virt/defconfig to match.
  *   - uart0 clock-frequency: models/common/uart/uart.{h,cpp} confirm this is
  *     inert. The model stores the divisor-latch bytes (dll_/dlh_) verbatim
  *     but nothing in transmit()/receive()/push_received() is gated on a

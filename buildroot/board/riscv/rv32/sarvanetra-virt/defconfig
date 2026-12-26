@@ -27,13 +27,18 @@ BR2_TARGET_GENERIC_GETTY_BAUDRATE_115200=y
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION=y
 BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.6.63"
-# Linux's riscv arch/riscv/configs/ ships a bare "defconfig", with no
-# per-variant prefix to strip -- unlike BR2_LINUX_KERNEL_DEFCONFIG, which
-# always runs `make <name>_defconfig` (so "defconfig" there looked for a
-# nonexistent "defconfig_defconfig"), this runs the arch's own plain
-# `make defconfig` target directly.
-BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG=y
-BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SARVANETRA_PATH)/board/riscv/rv32/qemu/linux.fragment"
+# Linux's arch/riscv/configs/ ships TWO base configs: a bare "defconfig"
+# (RV64 -- the arch's default) and a separate "rv32_defconfig" (RV32).
+# BR2_LINUX_KERNEL_USE_ARCH_DEFAULT_CONFIG (tried first) runs the arch's
+# plain `make defconfig`, which silently built a 64-bit kernel despite every
+# other RV32 setting in this file -- confirmed by vmlinux's own ELF header
+# (EI_CLASS=2/ELFCLASS64) after that build succeeded. BR2_LINUX_KERNEL_DEFCONFIG
+# runs `make <name>_defconfig`, so "rv32" here targets rv32_defconfig
+# correctly -- unlike plain "defconfig" (tried even earlier), which has no
+# "_defconfig"-stripped prefix form and doesn't exist as "defconfig_defconfig".
+BR2_LINUX_KERNEL_USE_DEFCONFIG=y
+BR2_LINUX_KERNEL_DEFCONFIG="rv32"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SARVANETRA_PATH)/board/riscv/rv32/sarvanetra-virt/linux.fragment"
 # sim_runner's [boot] loader requires an ELF for `kernel` (it parses one via
 # sarvanetra_engine_load_elf_file), so vmlinux -- not the flat "Image" -- is
 # what actually gets loaded. Buildroot still wants one image-target choice,
@@ -47,7 +52,7 @@ BR2_LINUX_KERNEL_VMLINUX=y
 # lacks the legacy settimeofday/gettimeofday syscalls BusyBox 1.36.1's
 # hwclock.c calls directly). BR2_PACKAGE_BUSYBOX is on by default, but the
 # fragment path itself must be set explicitly or it's never applied.
-BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SARVANETRA_PATH)/board/riscv/rv32/qemu/busybox.fragment"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SARVANETRA_PATH)/board/riscv/rv32/sarvanetra-virt/busybox.fragment"
 
 # Separate rootfs.cpio (NOT embedded in the kernel Image): sim_runner loads
 # it independently via the [boot] `initrd`/`initrd_addr` keys.

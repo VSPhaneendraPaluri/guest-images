@@ -55,7 +55,13 @@ make -C "$WORKSPACE/opensbi" \
     PLATFORM="$OSBI_PLATFORM" \
     FW_JUMP_ADDR="$KERNEL_ENTRY" \
     FW_JUMP_FDT_ADDR="$DTB_ADDR" \
+    FW_PIC=0 \
     -j"$(nproc)"
+# FW_PIC=0: OpenSBI's "generic" platform defaults to a position-independent
+# (ET_DYN) fw_jump.elf, but SarvaNetra's ELF loader only accepts a flat
+# ET_EXEC image -- it has no relocation/PT_DYNAMIC support, by design (a
+# fixed-address boot firmware never needs it). FW_PIC=0 forces a static,
+# non-relocatable ET_EXEC build instead.
 
 mkdir -p "$OUT_DIR"
 cp "$WORKSPACE/opensbi/build/platform/$OSBI_PLATFORM/firmware/fw_jump.elf" "$OUT_DIR/"
