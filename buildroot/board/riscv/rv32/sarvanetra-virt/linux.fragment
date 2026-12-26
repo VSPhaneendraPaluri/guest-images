@@ -18,6 +18,13 @@
 # CONFIG_BT is not set
 # CONFIG_EFI is not set
 # CONFIG_VIRTUALIZATION is not set
+# rv32_defconfig enables this legacy PC/VGA console driver, but it needs a
+# `screen_info` symbol that's only ever defined for architectures with a
+# legacy BIOS/boot-params struct (x86 and similar) -- riscv provides no such
+# thing, so it fails to link here. Nothing on this board has a VGA adapter
+# anyway; the serial console (CONFIG_SERIAL_8250_CONSOLE below) is the only
+# console that makes sense.
+# CONFIG_VGA_CONSOLE is not set
 
 # Serial console: no IRQ wired up on this board -> polled mode. Still need
 # the driver; it detects port.irq == 0 and falls back automatically.
