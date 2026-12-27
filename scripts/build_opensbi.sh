@@ -55,13 +55,28 @@ make -C "$WORKSPACE/opensbi" \
     PLATFORM="$OSBI_PLATFORM" \
     FW_JUMP_ADDR="$KERNEL_ENTRY" \
     FW_JUMP_FDT_ADDR="$DTB_ADDR" \
-    FW_PIC=0 \
+    platform-cflags-y="-fno-pie -fno-PIE" \
+    platform-ldflags-y="-Wl,-no-pie" \
     -j"$(nproc)"
-# FW_PIC=0: OpenSBI's "generic" platform defaults to a position-independent
-# (ET_DYN) fw_jump.elf, but SarvaNetra's ELF loader only accepts a flat
-# ET_EXEC image -- it has no relocation/PT_DYNAMIC support, by design (a
-# fixed-address boot firmware never needs it). FW_PIC=0 forces a static,
-# non-relocatable ET_EXEC build instead.
+# OpenSBI's own Makefile (confirmed by reading it directly -- an earlier
+# FW_PIC=0 attempt here did nothing, because this version doesn't gate PIE on
+# FW_PIC at all) unconditionally adds `-fPIE -pie` to CFLAGS and
+# `-Wl,-pie` to ELFFLAGS for every build, producing an ET_DYN fw_jump.elf.
+# SarvaNetra's ELF loader only accepts a flat ET_EXEC image (no
+# relocation/PT_DYNAMIC support, by design -- a fixed-address boot firmware
+# never needs it). The Makefile appends $(platform-cflags-y)/
+# $(platform-ldflags-y) *after* those hardcoded PIE flags.
+#
+# A first attempt here used a bare "-no-pie" for platform-ldflags-y and
+# produced a byte-identical ET_DYN binary -- no effect at all. Root cause:
+# the hardcoded flag it has to beat, -Wl,-pie, is a direct linker
+# passthrough (bypasses GCC's own -pie/-no-pie state tracking entirely), so
+# GCC's driver-level -no-pie doesn't cancel it -- there's nothing telling ld
+# itself to stop. -Wl,-no-pie is ld's own equivalent option (added to ld
+# directly, specifically because the GCC-level flag alone caused this exact
+# confusion for other projects); passing it the same way as the flag it's
+# overriding, as the last -Wl,-pie/-no-pie on the command line, is what
+# actually wins.
 
 mkdir -p "$OUT_DIR"
 cp "$WORKSPACE/opensbi/build/platform/$OSBI_PLATFORM/firmware/fw_jump.elf" "$OUT_DIR/"
