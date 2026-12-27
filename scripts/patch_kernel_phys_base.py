@@ -103,7 +103,13 @@ def main():
 
         for off, vaddr, paddr, memsz in segments:
             new_paddr = paddr + ram_base
-            struct.pack_into("<I", data, off + 8, new_paddr)  # p_paddr field offset 8 in Elf32_Phdr
+            # Elf32_Phdr: p_type@0, p_offset@4, p_vaddr@8, p_paddr@12 -- an
+            # earlier version of this line used +8 (p_vaddr's offset) here
+            # by mistake, which corrupted p_vaddr and left the real p_paddr
+            # field untouched (confirmed via readelf -l: VirtAddr changed,
+            # PhysAddr didn't -- sim_runner failed with the exact same
+            # error as the unpatched file, since it only reads p_paddr).
+            struct.pack_into("<I", data, off + 12, new_paddr)
             print(
                 f"  segment vaddr=0x{vaddr:x}: paddr 0x{paddr:x} -> 0x{new_paddr:x}",
                 file=sys.stderr,
