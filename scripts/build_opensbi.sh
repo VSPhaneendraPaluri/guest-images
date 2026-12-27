@@ -4,9 +4,17 @@
 # loader, so nothing should be embedded into the firmware). Runs on the
 # GitHub Actions runner.
 #
-# FW_JUMP_ADDR is read back from vmlinux's actual ELF entry point rather
-# than assumed, since that's the address OpenSBI needs to jump to and it
-# must match exactly or the kernel entry point mismatches silently.
+# FW_JUMP_ADDR must be the kernel's real PHYSICAL entry address (OpenSBI
+# jumps to it with the MMU still off) -- NOT vmlinux's raw ELF e_entry,
+# which for a 32-bit riscv kernel is a *virtual* address under the fixed
+# PAGE_OFFSET=0xC0000000 convention and isn't inside RAM at all. This script
+# calls patch_kernel_phys_base.py, which (a) shifts every PT_LOAD segment's
+# p_paddr in vmlinux from Linux's own link-time assumption (RAM starts at
+# 0x0 -- there's no kernel-side equivalent of OpenSBI's FW_TEXT_START to
+# change this) to this board's real RAM base, since SarvaNetra's loader
+# trusts p_paddr literally with no relocation support, and (b) prints the
+# correspondingly-translated physical entry point for use as FW_JUMP_ADDR
+# below. See that script's own header comment for the full reasoning.
 #
 # Usage: build_opensbi.sh <platform-name> <out-dir>
 set -euo pipefail
@@ -34,12 +42,12 @@ if [ ! -f "$VMLINUX" ]; then
     exit 1
 fi
 
-KERNEL_ENTRY="$(readelf -h "$VMLINUX" | awk '/Entry point address/ {print $NF}')"
+KERNEL_ENTRY="$(python3 "$ROOT_DIR/scripts/patch_kernel_phys_base.py" "$VMLINUX" "$RAM_BASE")"
 if [ -z "$KERNEL_ENTRY" ]; then
-    echo "error: could not read vmlinux's entry point with readelf" >&2
+    echo "error: patch_kernel_phys_base.py produced no entry point" >&2
     exit 1
 fi
-echo "vmlinux entry point: $KERNEL_ENTRY (-> FW_JUMP_ADDR)"
+echo "kernel physical entry point: $KERNEL_ENTRY (-> FW_JUMP_ADDR)"
 
 if [ ! -d "$WORKSPACE/opensbi" ]; then
     echo "Cloning OpenSBI $OPENSBI_VERSION ..."
