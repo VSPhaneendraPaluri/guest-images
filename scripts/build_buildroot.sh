@@ -29,12 +29,29 @@ EOF
 
 BOARD_PATH="$(python3 "$ROOT_DIR/scripts/_board_path.py" "$PLATFORM")"
 
-if [ ! -d "$BR_SRC_DIR" ]; then
+# Check for the Makefile itself, not just the directory: the "br-src/dl"
+# cache step (actions/cache, restoring only that subpath) has to create the
+# br-src/ parent to put dl/ inside it, so on a cache hit br-src/ exists with
+# just dl/ in it -- Buildroot itself was never fetched or extracted. A bare
+# directory-existence check was fooled by that into skipping this whole
+# block, leaving make running with no Buildroot Makefile present at all
+# ("No rule to make target 'defconfig'").
+if [ ! -f "$BR_SRC_DIR/Makefile" ]; then
     echo "Fetching Buildroot $BUILDROOT_VERSION ..."
     curl -fsSL -o "$WORKSPACE/buildroot-${BUILDROOT_VERSION}.tar.xz" \
         "https://buildroot.org/downloads/buildroot-${BUILDROOT_VERSION}.tar.xz"
     tar -C "$WORKSPACE" -xf "$WORKSPACE/buildroot-${BUILDROOT_VERSION}.tar.xz"
-    mv "$WORKSPACE/buildroot-${BUILDROOT_VERSION}" "$BR_SRC_DIR"
+    # br-src/ may already exist here (just a cache-restored dl/ inside it,
+    # per the comment above) -- a plain mv onto an existing directory nests
+    # the extracted tree inside it instead of replacing it. Merge in that
+    # case so the restored dl/ (the thing actually worth caching) survives;
+    # otherwise br-src/ doesn't exist yet and a plain mv is fine.
+    if [ -d "$BR_SRC_DIR" ]; then
+        cp -a "$WORKSPACE/buildroot-${BUILDROOT_VERSION}/." "$BR_SRC_DIR/"
+        rm -rf "$WORKSPACE/buildroot-${BUILDROOT_VERSION}"
+    else
+        mv "$WORKSPACE/buildroot-${BUILDROOT_VERSION}" "$BR_SRC_DIR"
+    fi
 fi
 
 echo "Configuring Buildroot for $PLATFORM ..."
