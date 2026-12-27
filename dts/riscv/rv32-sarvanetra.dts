@@ -2,7 +2,9 @@
 
 /*
  * Device tree for SarvaNetra's RV32IMA + Sv32 board, matching
- * boards/timer_mmio.ini in the SarvaNetra simulator repo.
+ * boards/timer_mmio.ini in the SarvaNetra simulator repo except for RAM
+ * size (64 MB here, not timer_mmio.ini's 16 MB -- see the memory node
+ * below for why).
  *
  * Deliberately has NO PLIC node and NO interrupts property on uart0: this
  * board wires devices straight to the CPU's external interrupt line with
@@ -77,7 +79,14 @@
 
 	memory@80000000 {
 		device_type = "memory";
-		reg = <0x0 0x80000000 0x0 0x01000000>; /* 16 MB, matches boards/timer_mmio.ini */
+		/* 64 MB, not timer_mmio.ini's 16 MB -- the built vmlinux alone
+		 * spans ~26 MB once correctly placed at ram_base (see
+		 * scripts/patch_kernel_phys_base.py and the memory section of
+		 * configs/platforms/riscv32-sarvanetra-virt.yml for how
+		 * dtb_addr/initrd_addr were sized against that). Must match
+		 * that YAML's memory.ram_size and boards/riscv32-sarvanetra-virt.ini's
+		 * device.ram0 size, or tests/check_dtb.py's cross-check fails. */
+		reg = <0x0 0x80000000 0x0 0x04000000>;
 	};
 
 	soc {

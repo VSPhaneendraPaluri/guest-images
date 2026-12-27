@@ -1,6 +1,8 @@
-# Platform configuration for SarvaNetra's RV32IMA + Sv32 board, matching
-# boards/timer_mmio.ini in the SarvaNetra simulator repo (CLINT at
-# 0x02000000, UART at 0x10000000, 16 MB RAM at 0x80000000, no PLIC).
+# Platform configuration for SarvaNetra's RV32IMA + Sv32 board. CLINT at
+# 0x02000000, UART at 0x10000000, no PLIC -- matching the reference
+# boards/timer_mmio.ini in the SarvaNetra simulator repo, except RAM size:
+# this board uses 64 MB (0x80000000 base), not timer_mmio.ini's 16 MB --
+# see the memory section below for why.
 #
 # Boot model: confirmed from tools/sim_runner/sim_runner.cpp's
 # load_linux_boot(). sim_runner's [boot] board-INI section loads `firmware`
@@ -21,11 +23,19 @@
 #               post-compile by scripts/compile_dts.sh once the real
 #               rootfs.cpio size is known -- see that script)
 #
-# Address budget within the 16 MB RAM window (0x80000000-0x80FFFFFF):
-# kernel loads wherever its own ELF program headers place it (~0x80200000
-# for a typical riscv defconfig), dtb_addr and initrd_addr below leave it
-# 6 MB and 7 MB of headroom respectively -- untested assumption, revisit if
-# a real build's vmlinux or rootfs.cpio turns out larger than that.
+# Address budget within the 64 MB RAM window (0x80000000-0x83FFFFFF):
+# the earlier 16 MB window (and the ~0x80200000 kernel-placement guess
+# below it) turned out wrong once real build output was checked -- this
+# board's actual vmlinux (patched by scripts/patch_kernel_phys_base.py to
+# start at ram_base, since 32-bit riscv kernels don't carry a real physical
+# base in their own ELF -- see that script) spans 0x80000000-0x818fce38,
+# ~26 MB, confirmed directly from its program headers. dtb_addr and
+# initrd_addr below are placed 2 MB past that confirmed end, not guessed:
+#   dtb_addr    0x81a00000 (dtb itself is tiny, ~1 KB; the 2 MB gap is
+#               headroom for the kernel to grow before colliding with it)
+#   initrd_addr 0x81c00000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
+#               this was last checked; another 2 MB gap past dtb_addr)
+# leaving tens of MB of RAM still free above initrd for future growth.
 
 name: riscv32-sarvanetra-virt
 architecture: riscv32
@@ -46,12 +56,12 @@ firmware:
   version: "1.5.1"
   platform: generic
   image: fw_jump.elf
-  dtb_addr: 0x80800000
-  initrd_addr: 0x80900000
+  dtb_addr: 0x81a00000
+  initrd_addr: 0x81c00000
 
 memory:
   ram_base: 0x80000000
-  ram_size: 0x01000000
+  ram_size: 0x04000000
 
 artifacts:
   - fw_jump.elf
