@@ -25,6 +25,7 @@ EOF
 
 OSBI_PLATFORM="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.platform)"
 DTB_ADDR="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.dtb_addr)"
+RAM_BASE="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get memory.ram_base)"
 BR_SRC_DIR="$WORKSPACE/br-src"
 VMLINUX="$BR_SRC_DIR/output/images/vmlinux"
 
@@ -53,6 +54,7 @@ export CROSS_COMPILE="$BR_SRC_DIR/output/host/bin/${CROSS_COMPILE_PREFIX}"
 
 make -C "$WORKSPACE/opensbi" \
     PLATFORM="$OSBI_PLATFORM" \
+    FW_TEXT_START="$RAM_BASE" \
     FW_JUMP_ADDR="$KERNEL_ENTRY" \
     FW_JUMP_FDT_ADDR="$DTB_ADDR" \
     platform-cflags-y="-fno-pie -fno-PIE" \
@@ -76,7 +78,20 @@ make -C "$WORKSPACE/opensbi" \
 # directly, specifically because the GCC-level flag alone caused this exact
 # confusion for other projects); passing it the same way as the flag it's
 # overriding, as the last -Wl,-pie/-no-pie on the command line, is what
-# actually wins.
+# actually wins -- confirmed by this producing a genuinely different ET_EXEC
+# binary (a different file size from the ET_DYN build) on the next attempt.
+#
+# That ET_EXEC binary still wasn't loadable, though: its segments came out
+# at paddr 0x0 (confirmed via readelf -l), outside the board's RAM. OpenSBI's
+# "generic" platform is deliberately relocatable by default -- it reads its
+# own load address from the FDT at runtime via the PIE/-Wl,-pie mechanism
+# we just disabled, rather than being linked at a fixed address. FW_TEXT_START
+# is the explicit, documented alternative for exactly this case (a
+# non-relocatable firmware build): "Firmware load address configuration.
+# This is mandatory" when not using dynamic relocation. It has to match
+# where the board actually maps RAM (memory.ram_base in the platform YAML),
+# or the firmware links at whatever default (here, 0x0) and every segment
+# ends up outside any declared memory component.
 
 mkdir -p "$OUT_DIR"
 cp "$WORKSPACE/opensbi/build/platform/$OSBI_PLATFORM/firmware/fw_jump.elf" "$OUT_DIR/"
