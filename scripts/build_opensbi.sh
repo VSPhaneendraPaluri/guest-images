@@ -62,12 +62,35 @@ export CROSS_COMPILE="$BR_SRC_DIR/output/host/bin/${CROSS_COMPILE_PREFIX}"
 
 make -C "$WORKSPACE/opensbi" \
     PLATFORM="$OSBI_PLATFORM" \
+    PLATFORM_RISCV_ISA="rv32ima_zicsr_zifencei" \
+    PLATFORM_RISCV_ABI="ilp32" \
     FW_TEXT_START="$RAM_BASE" \
     FW_JUMP_ADDR="$KERNEL_ENTRY" \
     FW_JUMP_FDT_ADDR="$DTB_ADDR" \
     platform-cflags-y="-fno-pie -fno-PIE" \
     platform-ldflags-y="-Wl,-no-pie" \
     -j"$(nproc)"
+# PLATFORM_RISCV_ISA/_ABI are forced explicitly (not left to OpenSBI's own
+# auto-detection from the compiler's default -march): disabling RVC in
+# Buildroot's own defconfig (BR2_RISCV_ISA_RVC not set) only affects the
+# KERNEL build, not OpenSBI's separate build invocation here, and OpenSBI's
+# Makefile guesses its own ISA string from the toolchain's default rather
+# than inheriting that setting -- confirmed this is a known, commonly-hit
+# pitfall (others report the exact same thing: RVC unchecked in Buildroot,
+# yet OpenSBI's own boot banner still reports "Boot HART ISA rv32imafdcsu").
+# Disassembling a first build's fw_jump.elf with compressed-instruction
+# support confirmed it directly: its very first branch (a `c.jal` at
+# entry+0xc) is a 16-bit compressed instruction, which SarvaNetra's rv32i
+# core cannot decode at all (no 16-bit-aligned fetch path -- see
+# models/riscv/cpu/rv32i/rv32i_decode.cpp) -- it faulted immediately, and
+# since mtvec is still unset at that point (OpenSBI doesn't write it until
+# later in its own init), the trap landed PC at 0 and looped there forever,
+# matching sim_runner's "CPU halted at pc 0x0" with zero instructions
+# retired. ima_zicsr_zifencei matches exactly what's actually implemented
+# (RVM/RVA per the board's defconfig, no RVC, and modern toolchains require
+# zicsr/zifencei spelled out explicitly for CSR/fence.i instructions, which
+# OpenSBI's own startup code uses). ABI ilp32 (not ilp32d/f): this core
+# implements no F/D extension.
 # OpenSBI's own Makefile (confirmed by reading it directly -- an earlier
 # FW_PIC=0 attempt here did nothing, because this version doesn't gate PIE on
 # FW_PIC at all) unconditionally adds `-fPIE -pie` to CFLAGS and

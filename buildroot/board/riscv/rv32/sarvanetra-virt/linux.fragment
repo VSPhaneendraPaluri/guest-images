@@ -8,6 +8,21 @@
 # timer/IPI path straight into the CPU-local interrupt lines, no PLIC
 # needed for that.
 
+# SarvaNetra's rv32i core has no 16-bit-aligned fetch path at all (confirmed
+# from models/riscv/cpu/rv32i/rv32i_decode.cpp) -- it can't execute
+# compressed (RVC) instructions. rv32_defconfig defaults CONFIG_RISCV_ISA_C=y
+# regardless of Buildroot's own BR2_RISCV_ISA_RVC toolchain setting (that
+# symbol only affects Buildroot's own toolchain default, not the kernel's
+# independent Kconfig choice), so this must be disabled explicitly here too
+# -- confirmed necessary the same way the equivalent OpenSBI-side fix was:
+# a first fw_jump.elf build (before PLATFORM_RISCV_ISA was forced in
+# scripts/build_opensbi.sh) disassembled with compressed-instruction support
+# showed its very first branch was a 16-bit `c.jal`, faulting the CPU
+# immediately. vmlinux would hit the exact same wall once execution reached
+# it, so this is fixed here in the same pass rather than waiting to
+# rediscover it at the next boot stage.
+# CONFIG_RISCV_ISA_C is not set
+
 # Strip down bloated default features for a small, fast kernel
 # CONFIG_MODULES is not set
 # CONFIG_NET is not set
