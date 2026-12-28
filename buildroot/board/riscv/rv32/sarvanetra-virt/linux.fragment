@@ -23,6 +23,19 @@
 # rediscover it at the next boot stage.
 # CONFIG_RISCV_ISA_C is not set
 
+# Same reasoning as CONFIG_RISCV_ISA_C above, for floating point: this board
+# is RV32IMA (per this file's own header and boards/riscv32-sarvanetra-virt.ini
+# in the sarvanetra repo, both "RV32IMA + Sv32" -- no F/D anywhere), and the
+# rv32i CPU plugin implements no floating-point registers or instructions.
+# rv32_defconfig defaults CONFIG_FPU=y, which appends "fd" to the kernel's
+# own -march the same way CONFIG_RISCV_ISA_C appends "c" -- confirmed
+# necessary by disassembling a built vmlinux (after the RISCV_ISA_C fix
+# above had already eliminated genuine compressed instructions): real
+# OP-FP/STORE-FP-opcode instructions (e.g. fsw) were still present in
+# early boot code, which this core cannot execute any more than it can
+# execute compressed ones.
+# CONFIG_FPU is not set
+
 # Strip down bloated default features for a small, fast kernel
 # CONFIG_MODULES is not set
 # CONFIG_NET is not set
