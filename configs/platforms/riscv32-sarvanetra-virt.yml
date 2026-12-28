@@ -24,18 +24,46 @@
 #               rootfs.cpio size is known -- see that script)
 #
 # Address budget within the 64 MB RAM window (0x80000000-0x83FFFFFF):
-# the earlier 16 MB window (and the ~0x80200000 kernel-placement guess
-# below it) turned out wrong once real build output was checked -- this
-# board's actual vmlinux (patched by scripts/patch_kernel_phys_base.py to
-# start at ram_base, since 32-bit riscv kernels don't carry a real physical
-# base in their own ELF -- see that script) spans 0x80000000-0x818fce38,
-# ~26 MB, confirmed directly from its program headers. dtb_addr and
-# initrd_addr below are placed 2 MB past that confirmed end, not guessed:
-#   dtb_addr    0x81a00000 (dtb itself is tiny, ~1 KB; the 2 MB gap is
-#               headroom for the kernel to grow before colliding with it)
-#   initrd_addr 0x81c00000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
+#
+# IMPORTANT: the kernel does NOT start at ram_base -- it starts at
+# ram_base + memory.kernel_offset (0x80200000). Putting it at plain
+# ram_base, as an earlier version of this file did, physically collides
+# with the firmware: fw_jump.elf is also linked and loaded at ram_base
+# (FW_TEXT_START, in build_opensbi.sh) and occupies roughly
+# 0x80000000-0x80045000 for its own code/data. sim_runner's loader loads
+# firmware first and the kernel second, both trusting p_paddr literally
+# with no collision checking -- so loading the kernel at ram_base
+# overwrote OpenSBI's bytes in RAM before the CPU ever executed a single
+# firmware instruction. The CPU then booted directly into the kernel's
+# own head.S from reset (still in M-mode, since nothing -- OpenSBI's own
+# mstatus/mret dance -- ever ran to drop privilege to S-mode), which ran
+# right up until head.S's own post-paging virtual jump, which SarvaNetra's
+# Sv32 MMU correctly (per spec) does not translate in M-mode -- producing
+# a silent halt at pc 0xc00001ac with mtvec still unset. Confirmed by
+# directly building sim_runner + instrumenting the CPU plugin: zero mret/
+# sret/trap entries and zero MMU page-walks occurred in the entire boot,
+# and fw_jump.elf's and vmlinux's program headers both showed PhysAddr =
+# 0x80000000. kernel_offset (0x200000, 2 MB) clears the firmware's
+# footprint with ample margin and is the offset an earlier version of
+# this file had originally guessed, before being (incorrectly) dropped.
+#
+# This board's actual vmlinux (patched by scripts/patch_kernel_phys_base.py
+# to start at ram_base + kernel_offset, since 32-bit riscv kernels don't
+# carry a real physical base in their own ELF -- see that script) spans
+# kernel_base-0x81afce38, ~26 MB, confirmed directly from its program
+# headers. dtb_addr and initrd_addr below are kept at the same offsets
+# past that confirmed end as before (just shifted up by kernel_offset
+# along with everything else), not reguessed:
+#   dtb_addr    0x81c00000 (dtb itself is tiny, ~1 KB; the ~1 MB gap
+#               above the kernel's end is headroom for the kernel to
+#               grow before colliding with it)
+#   initrd_addr 0x81e00000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
 #               this was last checked; another 2 MB gap past dtb_addr)
 # leaving tens of MB of RAM still free above initrd for future growth.
+#
+# NOTE: boards/riscv32-sarvanetra-virt.ini in the SarvaNetra simulator
+# repo hand-duplicates dtb_addr/initrd_addr and must be kept in sync with
+# the values below -- it is not generated from this file.
 
 name: riscv32-sarvanetra-virt
 architecture: riscv32
@@ -56,12 +84,15 @@ firmware:
   version: "1.5.1"
   platform: generic
   image: fw_jump.elf
-  dtb_addr: 0x81a00000
-  initrd_addr: 0x81c00000
+  dtb_addr: 0x81c00000
+  initrd_addr: 0x81e00000
 
 memory:
   ram_base: 0x80000000
   ram_size: 0x04000000
+  # Where the kernel (vmlinux) is placed, as an offset from ram_base --
+  # deliberately NOT ram_base itself; see the comment block above.
+  kernel_offset: 0x200000
 
 artifacts:
   - fw_jump.elf

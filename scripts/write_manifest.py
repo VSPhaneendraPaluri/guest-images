@@ -82,6 +82,11 @@ def main():
         "memory": {
             "ram_base": as_hex(platform["memory"]["ram_base"]),
             "ram_size": as_hex(platform["memory"]["ram_size"]),
+            **(
+                {"kernel_offset": as_hex(platform["memory"]["kernel_offset"])}
+                if "kernel_offset" in platform["memory"]
+                else {}
+            ),
         },
         "artifacts": artifacts,
     }

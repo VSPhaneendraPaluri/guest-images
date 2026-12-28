@@ -11,10 +11,24 @@
 # calls patch_kernel_phys_base.py, which (a) shifts every PT_LOAD segment's
 # p_paddr in vmlinux from Linux's own link-time assumption (RAM starts at
 # 0x0 -- there's no kernel-side equivalent of OpenSBI's FW_TEXT_START to
-# change this) to this board's real RAM base, since SarvaNetra's loader
-# trusts p_paddr literally with no relocation support, and (b) prints the
-# correspondingly-translated physical entry point for use as FW_JUMP_ADDR
-# below. See that script's own header comment for the full reasoning.
+# change this) to this board's kernel base (see below), since SarvaNetra's
+# loader trusts p_paddr literally with no relocation support, and (b)
+# prints the correspondingly-translated physical entry point for use as
+# FW_JUMP_ADDR below. See that script's own header comment for the full
+# reasoning.
+#
+# The kernel is placed at memory.ram_base + memory.kernel_offset, NOT at
+# plain ram_base -- ram_base is where THIS firmware itself is linked
+# (FW_TEXT_START below) and loaded, and sim_runner's loader has no
+# collision detection between the firmware and kernel ELFs it loads (both
+# trust p_paddr literally). Placing the kernel at plain ram_base used to
+# make the kernel's own load silently overwrite the firmware's bytes in
+# RAM before the CPU executed a single firmware instruction -- confirmed
+# by instrumenting the CPU plugin directly: zero mret/trap/page-walk
+# activity occurred before the boot died, meaning the firmware never
+# actually ran. kernel_offset gives the kernel its own, non-overlapping
+# region of RAM. See the platform YAML's own comment block for the full
+# writeup.
 #
 # Usage: build_opensbi.sh <platform-name> <out-dir>
 set -euo pipefail
@@ -34,6 +48,8 @@ EOF
 OSBI_PLATFORM="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.platform)"
 DTB_ADDR="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get firmware.dtb_addr)"
 RAM_BASE="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get memory.ram_base)"
+KERNEL_OFFSET="$(python3 "$ROOT_DIR/scripts/load_platform.py" "$PLATFORM" --get memory.kernel_offset)"
+KERNEL_BASE="$(( RAM_BASE + KERNEL_OFFSET ))"
 BR_SRC_DIR="$WORKSPACE/br-src"
 VMLINUX="$BR_SRC_DIR/output/images/vmlinux"
 
@@ -42,11 +58,12 @@ if [ ! -f "$VMLINUX" ]; then
     exit 1
 fi
 
-KERNEL_ENTRY="$(python3 "$ROOT_DIR/scripts/patch_kernel_phys_base.py" "$VMLINUX" "$RAM_BASE")"
+KERNEL_ENTRY="$(python3 "$ROOT_DIR/scripts/patch_kernel_phys_base.py" "$VMLINUX" "$KERNEL_BASE")"
 if [ -z "$KERNEL_ENTRY" ]; then
     echo "error: patch_kernel_phys_base.py produced no entry point" >&2
     exit 1
 fi
+echo "kernel base: $(printf '0x%x' "$KERNEL_BASE") (ram_base + kernel_offset)"
 echo "kernel physical entry point: $KERNEL_ENTRY (-> FW_JUMP_ADDR)"
 
 if [ ! -d "$WORKSPACE/opensbi" ]; then
