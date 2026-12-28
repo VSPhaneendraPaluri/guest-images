@@ -66,17 +66,25 @@
 # This board's actual vmlinux (patched by scripts/patch_kernel_phys_base.py
 # to start at ram_base + kernel_offset, since 32-bit riscv kernels don't
 # carry a real physical base in their own ELF -- see that script) spans
-# kernel_base-0x81afce38 before this change, ~26 MB, confirmed directly
-# from its program headers. dtb_addr and initrd_addr below are kept at
-# the same offsets past that confirmed end as before (just shifted up by
-# the same +0x200000 that kernel_offset grew by, along with everything
-# else), not reguessed:
-#   dtb_addr    0x81e00000 (dtb itself is tiny, ~1 KB; the ~1 MB gap
-#               above the kernel's end is headroom for the kernel to
-#               grow before colliding with it)
-#   initrd_addr 0x82000000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
-#               this was last checked; another 2 MB gap past dtb_addr)
-# leaving tens of MB of RAM still free above initrd for future growth.
+# kernel_base-0x820fce38 (~33 MB), confirmed directly from its program
+# headers (readelf -lW vmlinux; last LOAD segment is PhysAddr=0x82000000,
+# MemSiz=0xfce38). This is bigger than the figure this comment used to
+# quote (0x81afce38, ~26 MB) -- the kernel grew since that was written,
+# and the OLD dtb_addr/initrd_addr below (0x81e00000/0x82000000) had
+# drifted to sit BEFORE that end, i.e. inside the kernel's own data/bss:
+# confirmed by booting this exact config and watching Linux itself print
+# "INITRD: 0x82000000+0x1ea000 overlaps in-use memory region -- disabling
+# initrd" at boot. (dtb_addr likely wasn't hit the same way only because
+# the firmware installs it earlier and nothing ever re-validates it the
+# way the kernel does for initrd.) dtb_addr and initrd_addr are reset
+# below to sit safely past the CURRENT confirmed kernel end, with
+# headroom for further kernel growth before the next resync is needed:
+#   dtb_addr    0x82200000 (dtb itself is tiny, ~1 KB; ~1 MB clear of the
+#               kernel's end above for it to grow into)
+#   initrd_addr 0x82300000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
+#               this was last checked; another 1 MB gap past dtb_addr)
+# initrd then ends at ~0x824e9800, leaving the remaining ~27 MB of the
+# 64 MB RAM window free above it for future growth.
 #
 # NOTE: boards/riscv32-sarvanetra-virt.ini in the SarvaNetra simulator
 # repo hand-duplicates dtb_addr/initrd_addr and must be kept in sync with
@@ -101,8 +109,8 @@ firmware:
   version: "1.5.1"
   platform: generic
   image: fw_jump.elf
-  dtb_addr: 0x81e00000
-  initrd_addr: 0x82000000
+  dtb_addr: 0x82200000
+  initrd_addr: 0x82300000
 
 memory:
   ram_base: 0x80000000

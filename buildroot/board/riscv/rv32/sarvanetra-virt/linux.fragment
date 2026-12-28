@@ -69,3 +69,23 @@ CONFIG_CLINT_TIMER=y
 # CONFIG_RISCV_APLIC is not set
 # CONFIG_RISCV_APLIC_MSI is not set
 # CONFIG_RISCV_IMSIC is not set
+
+# jent_entropy_init() (crypto/jitterentropy*, invoked at boot as an
+# hw_random/crypto initcall) self-calibrates by measuring the *timing
+# jitter* between back-to-back reads of a fine-grained clock, then runs an
+# internal statistical health test that must see enough noise in that
+# jitter before it is satisfied. SarvaNetra's CLINT mtime (and this core's
+# instruction timing generally) is a deterministic, uniformly-incrementing
+# simulated counter with none of the microarchitectural noise (cache
+# misses, memory latency variance, scheduling jitter) real hardware has.
+# Confirmed via live backtrace sampling during boot: the kernel's own soft
+# lockup watchdog fires (stuck >20s) with the hart spinning in
+# keccakf_round/crypto_sha3_final via jent_hash_time ->
+# jent_condition_data -> jent_entropy_init -> jent_mod_init -- it does
+# eventually converge and let boot continue, but only after an extremely
+# long, CPU-bound SHA3 hashing stretch (tens of real-world minutes under
+# this interpreter for what should be milliseconds), for an initcall whose
+# output (an RNG source) is of no value on a deterministic simulator in
+# the first place. Disabled outright rather than tuned, since there is no
+# real timing noise here for it to ever usefully find.
+# CONFIG_CRYPTO_JITTERENTROPY is not set
