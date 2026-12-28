@@ -43,21 +43,38 @@
 # directly building sim_runner + instrumenting the CPU plugin: zero mret/
 # sret/trap entries and zero MMU page-walks occurred in the entire boot,
 # and fw_jump.elf's and vmlinux's program headers both showed PhysAddr =
-# 0x80000000. kernel_offset (0x200000, 2 MB) clears the firmware's
-# footprint with ample margin and is the offset an earlier version of
-# this file had originally guessed, before being (incorrectly) dropped.
+# 0x80000000.
+#
+# kernel_offset was first set to 0x200000 (2 MB) to clear the firmware's
+# footprint. That cleared the collision -- OpenSBI then booted to a full
+# banner and handed off to the kernel correctly -- but surfaced a SECOND,
+# unrelated bug: the kernel now halted at pc 0x80200124 after ~4.5M
+# instructions, inside an "ebreak; wfi; j ." stub that RISC-V's
+# setup_vm() (arch/riscv/mm/init.c) jumps to when one of its own
+# boot-time BUG_ON() alignment checks fails. Confirmed directly: an
+# instrumented build showed the trap entering S-mode on cause=3
+# (breakpoint) at old_pc 0x80e064f4, which resolves (via vmlinux's own
+# symbol table) to setup_vm()+0x80. On rv32, Sv32 has exactly two page
+# -table levels, so the top level's PGDIR entries each cover 4 MiB --
+# setup_vm() requires the kernel's physical load address to be aligned
+# to that 4 MiB granularity, and asserts so with a BUG_ON(). 0x200000
+# (2 MB) clears the firmware but is NOT 4-MiB-aligned, so the assertion
+# fired. kernel_offset is now 0x400000 (4 MiB): still well clear of
+# OpenSBI's ~0x80000000-0x80045000 footprint, and correctly aligned for
+# Sv32's early identity/kernel mapping.
 #
 # This board's actual vmlinux (patched by scripts/patch_kernel_phys_base.py
 # to start at ram_base + kernel_offset, since 32-bit riscv kernels don't
 # carry a real physical base in their own ELF -- see that script) spans
-# kernel_base-0x81afce38, ~26 MB, confirmed directly from its program
-# headers. dtb_addr and initrd_addr below are kept at the same offsets
-# past that confirmed end as before (just shifted up by kernel_offset
-# along with everything else), not reguessed:
-#   dtb_addr    0x81c00000 (dtb itself is tiny, ~1 KB; the ~1 MB gap
+# kernel_base-0x81afce38 before this change, ~26 MB, confirmed directly
+# from its program headers. dtb_addr and initrd_addr below are kept at
+# the same offsets past that confirmed end as before (just shifted up by
+# the same +0x200000 that kernel_offset grew by, along with everything
+# else), not reguessed:
+#   dtb_addr    0x81e00000 (dtb itself is tiny, ~1 KB; the ~1 MB gap
 #               above the kernel's end is headroom for the kernel to
 #               grow before colliding with it)
-#   initrd_addr 0x81e00000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
+#   initrd_addr 0x82000000 (rootfs.cpio was 2,004,992 bytes / ~1.9 MB when
 #               this was last checked; another 2 MB gap past dtb_addr)
 # leaving tens of MB of RAM still free above initrd for future growth.
 #
@@ -84,15 +101,16 @@ firmware:
   version: "1.5.1"
   platform: generic
   image: fw_jump.elf
-  dtb_addr: 0x81c00000
-  initrd_addr: 0x81e00000
+  dtb_addr: 0x81e00000
+  initrd_addr: 0x82000000
 
 memory:
   ram_base: 0x80000000
   ram_size: 0x04000000
   # Where the kernel (vmlinux) is placed, as an offset from ram_base --
-  # deliberately NOT ram_base itself; see the comment block above.
-  kernel_offset: 0x200000
+  # deliberately NOT ram_base itself, and 4-MiB-aligned (Sv32's PGDIR
+  # granularity on rv32); see the comment block above.
+  kernel_offset: 0x400000
 
 artifacts:
   - fw_jump.elf
