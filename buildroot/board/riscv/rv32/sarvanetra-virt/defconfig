@@ -9,6 +9,14 @@
 
 BR2_riscv=y
 BR2_RISCV_32=y
+# The default variant is "general purpose" (G), which selects F and D and the
+# ilp32d ABI whatever the lines below say. The core has no FPU, so userspace
+# built that way dies with SIGILL at its first floating-point instruction
+# (init: fsd in musl). Only the custom variant leaves F and D out.
+BR2_riscv_custom=y
+# BR2_RISCV_ISA_RVF is not set
+# BR2_RISCV_ISA_RVD is not set
+BR2_RISCV_ABI_ILP32=y
 BR2_RISCV_ISA_RVM=y
 BR2_RISCV_ISA_RVA=y
 # BR2_RISCV_ISA_RVC is not set
