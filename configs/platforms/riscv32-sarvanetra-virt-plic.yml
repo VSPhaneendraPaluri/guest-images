@@ -1,0 +1,68 @@
+# Platform configuration for SarvaNetra's RV32IMA + Sv32 board, PLIC
+# variant -- a sibling of riscv32-sarvanetra-virt.yml, not a replacement.
+# Same kernel build (buildroot.defconfig below is identical -- see
+# buildroot/board/riscv/rv32/sarvanetra-virt/linux.fragment's header
+# comment for why one kernel config covers both: CONFIG_SIFIVE_PLIC is
+# compiled in but only binds if the booted DTS declares a plic node), same
+# RAM layout, same firmware. The only things that actually differ from the
+# plain riscv32-sarvanetra-virt.yml are: `dts:` below, and the `artifacts:`
+# filenames (this variant's own vmlinux/fw_jump.elf/dtb/rootfs.cpio, built
+# and stored separately -- this platform entry triggers its own full
+# Buildroot/kernel/OpenSBI build via Actions, same as every other platform
+# entry; nothing here shares a build output with riscv32-sarvanetra-virt.yml,
+# only the *source* config is identical).
+#
+# dts/riscv/rv32-sarvanetra-plic.dts (not this file) is where the actual
+# PLIC wiring is described -- its own header comment covers the PLIC node,
+# the two-context (M+S) convention, and what the matching SarvaNetra
+# simulator board .ini needs to attach/wire.
+#
+# memory / dtb_addr / initrd_addr below are copied unchanged from
+# riscv32-sarvanetra-virt.yml on the assumption that adding one driver
+# (CONFIG_SIFIVE_PLIC) doesn't meaningfully grow vmlinux against the ~1 MB
+# headroom that file's own history documents for the no-PLIC build.
+#   [ ] NOT YET CONFIRMED for this variant's own vmlinux -- re-check
+#       readelf -lW vmlinux's actual end against dtb_addr once this
+#       platform has been built for the first time, the same way that
+#       file's own comment history did for the no-PLIC build. If Linux
+#       prints an "INITRD: ... overlaps in-use memory region" warning (or
+#       the equivalent for the dtb), these addresses need shifting up,
+#       exactly as that file's history describes.
+#
+# NOTE: boards/riscv32-sarvanetra-virt-plic.ini in the SarvaNetra simulator
+# repo hand-duplicates dtb_addr/initrd_addr and must be kept in sync with
+# the values below -- it is not generated from this file (same convention
+# as the no-PLIC pairing).
+
+name: riscv32-sarvanetra-virt-plic
+architecture: riscv32
+endian: little
+
+buildroot:
+  defconfig: sarvanetra_riscv32_virt
+  external: buildroot
+  busybox_profile: minimal
+
+linux:
+  version: "6.6.63"
+
+dts: dts/riscv/rv32-sarvanetra-plic.dts
+
+firmware:
+  kind: opensbi-jump
+  version: "1.5.1"
+  platform: generic
+  image: fw_jump.elf
+  dtb_addr: 0x82200000
+  initrd_addr: 0x82300000
+
+memory:
+  ram_base: 0x80000000
+  ram_size: 0x04000000
+  kernel_offset: 0x400000
+
+artifacts:
+  - fw_jump.elf
+  - vmlinux
+  - rv32-sarvanetra-plic.dtb
+  - rootfs.cpio

@@ -1,12 +1,20 @@
-# Linux kernel config fragment for riscv32-sarvanetra-virt.
+# Linux kernel config fragment, shared by every riscv32-sarvanetra-virt*
+# platform (plain and -plic alike): this is one kernel binary built once,
+# with every interrupt-controller driver any of this board family's DTS
+# variants might reference compiled in. Which one(s) actually bind at boot
+# is a devicetree-probe question, not a kernel-config question -- both
+# OpenSBI's generic platform and Linux itself discover hardware purely from
+# the DTB handed to them at boot (a1/FW_JUMP_FDT_ADDR), so a driver being
+# built in here has zero effect unless the DTS passed at boot actually
+# declares a matching `compatible` node. Concretely: booting this same
+# kernel with dts/riscv/rv32-sarvanetra.dts (no plic node) never touches
+# the PLIC driver -- dead code, UART still falls back to polled mode
+# exactly as before; booting it with rv32-sarvanetra-plic.dts (has one)
+# makes the PLIC driver bind and the UART go interrupt-driven. CLINT stays
+# on unconditionally since every variant so far uses it for timer/IPI.
 #
-# No PLIC exists in this board (boards/timer_mmio.ini wires UART and timer0
-# straight to the CPU's external line with no arbitration), so every
-# PLIC/APLIC/IMSIC option is explicitly OFF -- not just left at a default --
-# and the UART node in the DTS carries no `interrupts` property, so the 8250
-# driver falls back to timer-based polling. CLINT alone drives the
-# timer/IPI path straight into the CPU-local interrupt lines, no PLIC
-# needed for that.
+# APLIC/ACLINT/IMSIC are left off for now -- planned for a later board
+# variant, not wired into any DTS yet.
 
 # SarvaNetra's rv32i core has no 16-bit-aligned fetch path at all (confirmed
 # from models/riscv/cpu/rv32i/rv32i_decode.cpp) -- it can't execute
@@ -54,17 +62,24 @@
 # console that makes sense.
 # CONFIG_VGA_CONSOLE is not set
 
-# Serial console: no IRQ wired up on this board -> polled mode. Still need
-# the driver; it detects port.irq == 0 and falls back automatically.
+# Serial console: the 8250 driver auto-detects at probe time whether its
+# devicetree node resolves a usable IRQ through a registered irqchip --
+# falls back to timer-based polling if not (the no-PLIC DTS), switches to
+# interrupt-driven if so (the -plic DTS, once its PLIC node's driver has
+# bound). No kernel-config difference between the two cases; see this
+# file's header comment.
 CONFIG_SERIAL_8250=y
 CONFIG_SERIAL_8250_CONSOLE=y
 CONFIG_SERIAL_OF_PLATFORM=y
 CONFIG_BLK_DEV_INITRD=y
 CONFIG_PRINTK_TIME=y
 
-# Timer/IPI: CLINT only, no PLIC or any other external-interrupt controller.
+# Timer/IPI: CLINT, used by every variant so far.
 CONFIG_CLINT_TIMER=y
-# CONFIG_SIFIVE_PLIC is not set
+# External interrupts: PLIC driver built in (see header comment -- only
+# binds if the booted DTS declares a plic node).
+CONFIG_SIFIVE_PLIC=y
+# Not yet: no DTS variant wires these up yet ("later", per plan).
 # CONFIG_RISCV_ACLINT is not set
 # CONFIG_RISCV_APLIC is not set
 # CONFIG_RISCV_APLIC_MSI is not set

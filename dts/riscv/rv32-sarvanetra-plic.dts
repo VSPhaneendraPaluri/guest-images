@@ -1,0 +1,133 @@
+/dts-v1/;
+
+/*
+ * Device tree for SarvaNetra's RV32IMA + Sv32 board, WITH a PLIC -- a
+ * sibling of dts/riscv/rv32-sarvanetra.dts, not a replacement for it. That
+ * file stays the no-PLIC, polled-UART baseline; this one is the
+ * interrupt-driven variant. Everything below is identical to that file
+ * except: this PLIC node, uart0's interrupt wiring, and compatible/model.
+ *
+ * Needs, on the simulator side (boards/*.ini in the SarvaNetra repo):
+ *   - a [device.plic0] block: plugin = plic, base = 0x0c000000,
+ *     size = 0x201000 (covers context 0's and context 1's claim
+ *     registers), source_count = 1, context_count = 2
+ *   - [connect.plic_m]: from = plic0.context0, to = cpu0.machine_external
+ *   - [connect.plic_s]: from = plic0.context1, to = cpu0.supervisor_external
+ *   - uart0's own direct machine_external wiring (if any) REMOVED, and
+ *     replaced with: [connect.uart_plic]: from = uart0.irq, to = plic0.source1
+ *   supervisor_external is a hardware CPU input added to rv32i specifically
+ *   for this (rv32i_trap.cpp's effective_mip(), engine line 3) -- a device
+ *   wired there asserts SEIP directly, with no M-mode trap per interrupt,
+ *   the same way real/QEMU hardware gives each hart a dedicated S-mode PLIC
+ *   context. Confirmed by tests/cross_model/test_device_irq.cpp's
+ *   SupervisorExternalTest; NOT yet confirmed with this actual DTS/board
+ *   pairing booting real Linux -- that's the next thing to verify once the
+ *   board .ini above exists.
+ *
+ * Two PLIC contexts per the real/QEMU-virt convention: context 0 is the
+ * hart's M-mode view (OpenSBI's own, left unused here -- nothing in this
+ * tree gives OpenSBI a reason to field a device interrupt itself), context 1
+ * is the hart's S-mode view, wired straight to SEIP. Linux's irq-sifive-plic
+ * driver walks interrupts-extended and binds to whichever entry matches the
+ * privilege level it runs in (S), claiming/completing from that context's
+ * own MMIO registers with no firmware involvement per interrupt.
+ *
+ * riscv,ndev = <1>: only uart0 is wired to the PLIC in this tree (source 1).
+ * Raise this, and add a matching `interrupts = <N>;`/board-.ini connection,
+ * the moment a second device is wired in -- it must never undercount what's
+ * actually connected.
+ *
+ * Still to confirm, same status as in the no-PLIC DTS (not re-verified by
+ * adding the PLIC):
+ *   [ ] timebase-frequency: see that file's identical note.
+ *
+ * Also still to confirm, specific to this file:
+ *   [ ] That OpenSBI's generic platform doesn't itself register for
+ *       context 0 (machine_external) in a way that swallows the interrupt
+ *       before Linux ever sees SEIP. Nothing in this tree asks it to, but
+ *       the generic platform's own PLIC probing behavior (whether it scans
+ *       for a "riscv,plic0"/"sifive,plic-1.0.0" node and does anything with
+ *       it unprompted) hasn't been checked against the actual OpenSBI
+ *       version this board builds.
+ */
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	compatible = "sarvanetra,rv32-plic-virt";
+	model = "SarvaNetra RV32 Virt (PLIC)";
+
+	chosen {
+		bootargs = "console=ttyS0 earlycon=uart8250,mmio,0x10000000";
+		/* linux,initrd-start / linux,initrd-end patched in post-compile,
+		 * same as the no-PLIC DTS -- see that file's header comment. */
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		timebase-frequency = <10000000>; /* TODO: confirm against CLINT's actual tick rate */
+
+		cpu@0 {
+			device_type = "cpu";
+			reg = <0>;
+			compatible = "riscv";
+			riscv,isa = "rv32ima"; /* TODO: add "c" if the simulator implements it */
+			mmu-type = "riscv,sv32";
+			status = "okay";
+
+			cpu0_intc: interrupt-controller {
+				#interrupt-cells = <1>;
+				interrupt-controller;
+				compatible = "riscv,cpu-intc";
+			};
+		};
+	};
+
+	memory@80000000 {
+		device_type = "memory";
+		/* Must match configs/platforms/*.yml's memory.ram_size and the
+		 * matching boards/*.ini's device.ram0 size -- see the no-PLIC
+		 * DTS's memory node for the full sizing rationale. */
+		reg = <0x0 0x80000000 0x0 0x04000000>;
+	};
+
+	soc {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		compatible = "simple-bus";
+		ranges;
+
+		plic0: interrupt-controller@c000000 {
+			compatible = "sifive,plic-1.0.0", "riscv,plic0";
+			reg = <0x0 0x0c000000 0x0 0x201000>;
+			interrupt-controller;
+			#interrupt-cells = <1>;
+			/* context 0 = this hart's M-mode view, context 1 = its S-mode
+			 * view -- see the header comment above for why both exist. */
+			interrupts-extended = <&cpu0_intc 11 &cpu0_intc 9>;
+			riscv,ndev = <1>; /* only uart0 (source 1) is wired -- raise with it */
+		};
+
+		uart0: uart@10000000 {
+			compatible = "ns16550a";
+			reg = <0x0 0x10000000 0x0 0x8>;
+			clock-frequency = <3686400>; /* TODO: confirm the model honours this */
+			reg-shift = <0>;
+			reg-io-width = <1>;
+			/* The one thing that actually changes vs. the no-PLIC DTS:
+			 * routed through the PLIC (source 1) instead of running
+			 * polled. This is what the 8250 driver probes for to switch
+			 * from polling to interrupt-driven -- see this file's header
+			 * comment for the board-.ini wiring this depends on. */
+			interrupt-parent = <&plic0>;
+			interrupts = <1>;
+		};
+
+		clint0: clint@2000000 {
+			compatible = "riscv,clint0";
+			reg = <0x0 0x02000000 0x0 0x10000>;
+			interrupts-extended = <&cpu0_intc 3 &cpu0_intc 7>;
+		};
+	};
+};
