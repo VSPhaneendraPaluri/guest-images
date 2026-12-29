@@ -9,8 +9,11 @@
  *
  * Needs, on the simulator side (boards/*.ini in the SarvaNetra repo):
  *   - a [device.plic0] block: plugin = plic, base = 0x0c000000,
- *     size = 0x201000 (covers context 0's and context 1's claim
- *     registers), source_count = 1, context_count = 2
+ *     size = 0x202000 (0x200000 context-region base + context_count*0x1000;
+ *     0x201000 is one page short -- it excludes context 1's own
+ *     threshold/claim/complete block, which starts exactly at that
+ *     boundary, and OpenSBI's PLIC init faults writing there),
+ *     source_count = 1, context_count = 2
  *   - [connect.plic_m]: from = plic0.context0, to = cpu0.machine_external
  *   - [connect.plic_s]: from = plic0.context1, to = cpu0.supervisor_external
  *   - uart0's own direct machine_external wiring (if any) REMOVED, and
@@ -100,7 +103,10 @@
 
 		plic0: interrupt-controller@c000000 {
 			compatible = "sifive,plic-1.0.0", "riscv,plic0";
-			reg = <0x0 0x0c000000 0x0 0x201000>;
+			/* 0x202000, not 0x201000 -- see this file's header comment:
+			 * context 1's own register block starts exactly at 0x201000
+			 * and needs its own full page. */
+			reg = <0x0 0x0c000000 0x0 0x202000>;
 			interrupt-controller;
 			#interrupt-cells = <1>;
 			/* context 0 = this hart's M-mode view, context 1 = its S-mode
