@@ -10,6 +10,11 @@ import sys
 # time. Add an entry whenever a new platform is wired up.
 BOARD_PATHS = {
     "riscv32-sarvanetra-virt": "riscv/rv32/sarvanetra-virt",
+    # Same Buildroot board/defconfig as riscv32-sarvanetra-virt -- the PLIC
+    # variant differs only in its DTS and firmware wiring (both are config
+    # YAML, not Buildroot board files), per configs/platforms/
+    # riscv32-sarvanetra-virt-plic.yml's own header comment.
+    "riscv32-sarvanetra-virt-plic": "riscv/rv32/sarvanetra-virt",
 }
 
 
